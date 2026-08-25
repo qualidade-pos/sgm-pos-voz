@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>SGM-POS - Assistente de Voz</title>
+
+<style>
+
+*{
+  box-sizing:border-box;
+}
+
+body{
+
+  margin:0;
+
+  background:#f4f6f9;
+
+  font-family:Arial,sans-serif;
+
+  color:#222;
+
+}
+
+.container{
+
+  max-width:700px;
+
+  margin:0 auto;
+
+  padding:25px;
+
+}
+
+.card{
+
+  background:white;
+
+  border-radius:16px;
+
+  padding:25px;
+
+  box-shadow:0 3px 15px rgba(0,0,0,.12);
+
+}
+
+.logo{
+
+  text-align:center;
+
+  margin-bottom:20px;
+
+}
+
+.logo img{
+
+  width:110px;
+
+  height:110px;
+
+  object-fit:contain;
+
+}
+
+h1{
+
+  text-align:center;
+
+  color:#1A120B;
+
+  margin:10px 0 5px;
+
+}
+
+.subtitulo{
+
+  text-align:center;
+
+  color:#666;
+
+  margin-bottom:25px;
+
+}
+
+button{
+
+  width:100%;
+
+  border:none;
+
+  border-radius:12px;
+
+  padding:20px;
+
+  font-size:20px;
+
+  font-weight:bold;
+
+  cursor:pointer;
+
+  margin-top:12px;
+
+}
+
+#btnGravar{
+
+  background:#1A120B;
+
+  color:white;
+
+}
+
+#btnParar{
+
+  background:#C62828;
+
+  color:white;
+
+  display:none;
+
+}
+
+#btnEnviar{
+
+  background:#2E7D32;
+
+  color:white;
+
+  display:none;
+
+}
+
+#btnNovo{
+
+  background:#757575;
+
+  color:white;
+
+  display:none;
+
+}
+
+#status{
+
+  margin-top:20px;
+
+  padding:15px;
+
+  border-radius:10px;
+
+  background:#f4f6f9;
+
+  text-align:center;
+
+  min-height:50px;
+
+}
+
+#resultado{
+
+  margin-top:20px;
+
+}
+
+.info{
+
+  margin-top:15px;
+
+  padding:12px;
+
+  background:#fff8e1;
+
+  border-radius:8px;
+
+  font-size:14px;
+
+}
+
+audio{
+
+  width:100%;
+
+  margin-top:15px;
+
+  display:none;
+
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+<div class="container">
+
+  <div class="card">
+
+    <div class="logo">
+
+      <img
+        src="https://drive.google.com/thumbnail?id=1F8BKrlrrNTuO4heSPlt3tzg8OBKAxlrw&sz=w1000"
+      >
+
+      <h1>SGM-POS</h1>
+
+      <div class="subtitulo">
+
+        Assistente de Manutenção
+
+      </div>
+
+    </div>
+
+
+    <h2>
+      🎤 Fale o que aconteceu
+    </h2>
+
+
+    <p>
+
+      Aperte <strong>COMEÇAR</strong>,
+      fale normalmente e, quando terminar,
+      aperte <strong>PARAR</strong>.
+
+    </p>
+
+
+    <button
+      id="btnGravar"
+      onclick="iniciarGravacao()"
+    >
+
+      🎤 COMEÇAR A FALAR
+
+    </button>
+
+
+    <button
+      id="btnParar"
+      onclick="pararGravacao()"
+    >
+
+      ⏹️ PARAR DE FALAR
+
+    </button>
+
+
+    <audio
+      id="audioPreview"
+      controls
+    ></audio>
+
+
+    <button
+      id="btnEnviar"
+      onclick="enviarAudio()"
+    >
+
+      🤖 ANALISAR COM IA
+
+    </button>
+
+
+    <button
+      id="btnNovo"
+      onclick="novoRegistro()"
+    >
+
+      🎤 NOVO REGISTRO
+
+    </button>
+
+
+    <div id="status">
+
+      Pronto para ouvir.
+
+    </div>
+
+
+    <div
+      id="resultado"
+    ></div>
+
+
+    <div class="info">
+
+      💡 Você pode falar por vários segundos.
+      Explique o equipamento, o problema,
+      quando começou e qualquer informação
+      que considere importante.
+
+    </div>
+
+  </div>
+
+</div>
+
+
+<script>
+
+
+/********************************************************
+ * CONFIGURAÇÃO
+ ********************************************************/
+
+
+/*
+ * COLOQUE AQUI A URL DA IMPLANTAÇÃO DO SEU APPS SCRIPT.
+ *
+ * Exemplo:
+ *
+ * https://script.google.com/macros/s/XXXXXXXXXXXX/exec
+ */
+
+const URL_APPS_SCRIPT =
+  "https://script.google.com/a/macros/papelaoonduladoserido.com/s/AKfycbzK8ppiIJhd1zQQ_wzzY6XUyMfqAKVeytUBn4mDcNYDiV6ztObHlxVsjo_lt-hR40U1/exec";
+
+
+/********************************************************
+ * VARIÁVEIS
+ ********************************************************/
+
+let mediaRecorder = null;
+
+let audioChunks = [];
+
+let audioBlob = null;
+
+
+/********************************************************
+ * INICIAR GRAVAÇÃO
+ ********************************************************/
+
+async function iniciarGravacao(){
+
+  try{
+
+    const stream =
+      await navigator.mediaDevices.getUserMedia({
+        audio:true
+      });
+
+
+    audioChunks = [];
+
+
+    /*
+     * Tenta utilizar WebM/Opus.
+     */
+
+    let opcoes = {};
+
+    if(
+      MediaRecorder.isTypeSupported(
+        "audio/webm;codecs=opus"
+      )
+    ){
+
+      opcoes.mimeType =
+        "audio/webm;codecs=opus";
+
+    }
+
+
+    mediaRecorder =
+      new MediaRecorder(
+        stream,
+        opcoes
+      );
+
+
+    mediaRecorder.ondataavailable =
+      function(event){
+
+        if(
+          event.data &&
+          event.data.size > 0
+        ){
+
+          audioChunks.push(
+            event.data
+          );
+
+        }
+
+      };
+
+
+    mediaRecorder.onstop =
+      function(){
+
+        audioBlob =
+          new Blob(
+            audioChunks,
+            {
+              type:
+                mediaRecorder.mimeType ||
+                "audio/webm"
+            }
+          );
+
+
+        const audioUrl =
+          URL.createObjectURL(
+            audioBlob
+          );
+
+
+        const audio =
+          document.getElementById(
+            "audioPreview"
+          );
+
+
+        audio.src =
+          audioUrl;
+
+
+        audio.style.display =
+          "block";
+
+
+        document.getElementById(
+          "btnEnviar"
+        ).style.display =
+          "block";
+
+
+        document.getElementById(
+          "status"
+        ).innerHTML =
+          "✅ Gravação concluída. " +
+          "Você pode ouvir antes de enviar.";
+
+      };
+
+
+    mediaRecorder.start();
+
+
+    document.getElementById(
+      "btnGravar"
+    ).style.display =
+      "none";
+
+
+    document.getElementById(
+      "btnParar"
+    ).style.display =
+      "block";
+
+
+    document.getElementById(
+      "btnEnviar"
+    ).style.display =
+      "none";
+
+
+    document.getElementById(
+      "status"
+    ).innerHTML =
+      "🔴 <strong>OUVINDO...</strong><br>" +
+      "Fale normalmente. " +
+      "Quando terminar, aperte PARAR.";
+
+
+  }
+
+  catch(erro){
+
+    console.error(erro);
+
+
+    document.getElementById(
+      "status"
+    ).innerHTML =
+
+      "❌ Não consegui acessar o microfone.<br><br>" +
+
+      "Verifique se o navegador permitiu " +
+      "o acesso ao microfone.";
+
+
+  }
+
+}
+
+
+/********************************************************
+ * PARAR GRAVAÇÃO
+ ********************************************************/
+
+function pararGravacao(){
+
+  if(
+    !mediaRecorder
+  ){
+
+    return;
+
+  }
+
+
+  if(
+    mediaRecorder.state !==
+    "recording"
+  ){
+
+    return;
+
+  }
+
+
+  mediaRecorder.stop();
+
+
+  /*
+   * Libera o microfone.
+   */
+
+  mediaRecorder.stream
+    .getTracks()
+    .forEach(
+      function(track){
+
+        track.stop();
+
+      }
+    );
+
+
+  document.getElementById(
+    "btnParar"
+  ).style.display =
+    "none";
+
+
+  document.getElementById(
+    "status"
+  ).innerHTML =
+    "⏳ Preparando o áudio...";
+
+}
+
+
+/********************************************************
+ * CONVERTER BLOB PARA BASE64
+ ********************************************************/
+
+function blobParaBase64(blob){
+
+  return new Promise(
+    function(resolve,reject){
+
+      const reader =
+        new FileReader();
+
+
+      reader.onloadend =
+        function(){
+
+          const resultado =
+            reader.result;
+
+
+          /*
+           * Remove:
+           * data:audio/webm;base64,
+           */
+
+          const base64 =
+            resultado.split(",")[1];
+
+
+          resolve(
+            base64
+          );
+
+        };
+
+
+      reader.onerror =
+        reject;
+
+
+      reader.readAsDataURL(
+        blob
+      );
+
+    }
+  );
+
+}
+
+
+/********************************************************
+ * ENVIAR PARA O APPS SCRIPT
+ ********************************************************/
+
+async function enviarAudio(){
+
+  if(
+    !audioBlob
+  ){
+
+    alert(
+      "Nenhum áudio foi gravado."
+    );
+
+    return;
+
+  }
+
+
+  if(
+    !URL_APPS_SCRIPT ||
+    URL_APPS_SCRIPT.includes(
+      "COLE_AQUI"
+    )
+  ){
+
+    alert(
+      "Configure primeiro a URL do Apps Script."
+    );
+
+    return;
+
+  }
+
+
+  document.getElementById(
+    "btnEnviar"
+  ).disabled =
+    true;
+
+
+  document.getElementById(
+    "status"
+  ).innerHTML =
+    "🤖 Enviando áudio para a Inteligência Artificial...";
+
+
+  try{
+
+    const base64 =
+      await blobParaBase64(
+        audioBlob
+      );
+
+
+    const mimeType =
+      audioBlob.type ||
+      "audio/webm";
+
+
+    const payload = {
+
+      audio:
+        base64,
+
+      mimeType:
+        mimeType,
+
+      data:
+        new Date().toISOString()
+
+    };
+
+
+    /*
+     * Criamos um formulário invisível.
+     *
+     * Isso evita o problema de CORS
+     * que aconteceria com fetch direto.
+     */
+
+    const iframe =
+      document.createElement(
+        "iframe"
+      );
+
+
+    iframe.name =
+      "resultadoSGMPOS";
+
+
+    iframe.style.display =
+      "none";
+
+
+    document.body.appendChild(
+      iframe
+    );
+
+
+    const form =
+      document.createElement(
+        "form"
+      );
+
+
+    form.method =
+      "POST";
+
+
+    form.action =
+      URL_APPS_SCRIPT;
+
+
+    form.target =
+      "resultadoSGMPOS";
+
+
+    const campo =
+      document.createElement(
+        "input"
+      );
+
+
+    campo.type =
+      "hidden";
+
+
+    campo.name =
+      "payload";
+
+
+    campo.value =
+      JSON.stringify(
+        payload
+      );
+
+
+    form.appendChild(
+      campo
+    );
+
+
+    document.body.appendChild(
+      form
+    );
+
+
+    /*
+     * O Apps Script responderá dentro
+     * do iframe.
+     */
+
+    window.addEventListener(
+      "message",
+      receberResultado,
+      {once:true}
+    );
+
+
+    form.submit();
+
+
+    document.getElementById(
+      "status"
+    ).innerHTML =
+      "🤖 <strong>A IA está analisando...</strong><br>" +
+      "Aguarde alguns segundos.";
+
+  }
+
+  catch(erro){
+
+    console.error(
+      erro
+    );
+
+
+    document.getElementById(
+      "status"
+    ).innerHTML =
+      "❌ Erro ao preparar o áudio.";
+
+
+    document.getElementById(
+      "btnEnviar"
+    ).disabled =
+      false;
+
+  }
+
+}
+
+
+/********************************************************
+ * RECEBER RESULTADO
+ ********************************************************/
+
+function receberResultado(event){
+
+  /*
+   * Aceitamos somente mensagens
+   * vindas do Apps Script.
+   */
+
+  if(
+    !event.data ||
+    event.data.tipo !==
+    "SGM_POS_RESULTADO"
+  ){
+
+    return;
+
+  }
+
+
+  const dados =
+    event.data;
+
+
+  if(
+    dados.sucesso
+  ){
+
+    mostrarResultado(
+      dados.resultado
+    );
+
+  }
+  else{
+
+    document.getElementById(
+      "status"
+    ).innerHTML =
+      "❌ Erro na análise.";
+
+
+    document.getElementById(
+      "resultado"
+    ).innerHTML =
+      "<p>" +
+      (
+        dados.erro ||
+        "Erro desconhecido."
+      ) +
+      "</p>";
+
+  }
+
+
+}
+
+
+/********************************************************
+ * MOSTRAR RESULTADO
+ ********************************************************/
+
+function mostrarResultado(
+  resultado
+){
+
+  document.getElementById(
+    "status"
+  ).innerHTML =
+    "✅ Análise concluída.";
+
+
+  const equipamento =
+    resultado.equipamento_nome ||
+    "Não identificado";
+
+
+  const tag =
+    resultado.equipamento_tag ||
+    "";
+
+
+  const setor =
+    resultado.setor ||
+    "Não identificado";
+
+
+  const falha =
+    resultado.descricao_falha ||
+    "-";
+
+
+  const acao =
+    resultado.acao_realizada ||
+    "-";
+
+
+  const observacao =
+    resultado.observacao ||
+    "-";
+
+
+  const prioridade =
+    resultado.prioridade_sugerida ||
+    "MEDIA";
+
+
+  const confianca =
+    resultado.confianca_equipamento ||
+    0;
+
+
+  document.getElementById(
+    "resultado"
+  ).innerHTML = `
+
+    <div
+      style="
+        margin-top:20px;
+        padding:20px;
+        background:#f4f6f9;
+        border-radius:12px;
+      "
+    >
+
+      <h2>
+        🔧 Resultado da IA
+      </h2>
+
+      <p>
+        <strong>Equipamento:</strong><br>
+        ${tag} - ${equipamento}
+      </p>
+
+      <p>
+        <strong>Setor:</strong><br>
+        ${setor}
+      </p>
+
+      <p>
+        <strong>Falha:</strong><br>
+        ${falha}
+      </p>
+
+      <p>
+        <strong>Ação realizada:</strong><br>
+        ${acao}
+      </p>
+
+      <p>
+        <strong>Observação:</strong><br>
+        ${observacao}
+      </p>
+
+      <p>
+        <strong>Prioridade sugerida:</strong><br>
+        ${prioridade}
+      </p>
+
+      <p>
+        <strong>Confiança na identificação:</strong>
+        ${confianca}%
+      </p>
+
+    </div>
+
+  `;
+
+
+  document.getElementById(
+    "btnNovo"
+  ).style.display =
+    "block";
+
+}
+
+
+/********************************************************
+ * NOVO REGISTRO
+ ********************************************************/
+
+function novoRegistro(){
+
+  audioBlob =
+    null;
+
+  audioChunks =
+    [];
+
+
+  document.getElementById(
+    "audioPreview"
+  ).style.display =
+    "none";
+
+
+  document.getElementById(
+    "audioPreview"
+  ).src =
+    "";
+
+
+  document.getElementById(
+    "resultado"
+  ).innerHTML =
+    "";
+
+
+  document.getElementById(
+    "status"
+  ).innerHTML =
+    "Pronto para ouvir.";
+
+
+  document.getElementById(
+    "btnGravar"
+  ).style.display =
+    "block";
+
+
+  document.getElementById(
+    "btnParar"
+  ).style.display =
+    "none";
+
+
+  document.getElementById(
+    "btnEnviar"
+  ).style.display =
+    "none";
+
+
+  document.getElementById(
+    "btnNovo"
+  ).style.display =
+    "none";
+
+
+  document.getElementById(
+    "btnEnviar"
+  ).disabled =
+    false;
+
+}
+
+</script>
+
+</body>
+
+</html>
